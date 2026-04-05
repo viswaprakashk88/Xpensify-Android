@@ -99,6 +99,9 @@ public class Adapter extends RecyclerView.Adapter<Adapter.ViewHolder> {
                         .recordDao()
                         .getRecord(lastRecord.getId() - pos);
 
+
+
+
                 Log.d("loggging updatedRecord", updatedRecord.getCategory() + "," +category);
 
             } catch (Exception e) {

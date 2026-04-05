@@ -68,6 +68,7 @@ public class NotificationListener extends NotificationListenerService {
     public void onCreate() {
         super.onCreate();
         Log.e("NotifTest", ">>> Service created");
+
     }
 
     @SuppressLint("LongLogTag")
