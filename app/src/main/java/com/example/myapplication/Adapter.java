@@ -202,6 +202,15 @@ public class Adapter extends RecyclerView.Adapter<Adapter.ViewHolder> {
                         });
 
                         popup.findViewById(R.id.item5).setOnClickListener(v1 -> {
+                            holder.category.setText("        Groceries\uD83D\uDED2");
+                            updateExpenseRecord(view, pos, "        Groceries\uD83D\uDED2");
+                            if(view.getParent() != null) {
+                                ((ViewGroup)view.getParent()).removeView(popup);
+                            }
+                            dialog.dismiss();
+                        });
+
+                        popup.findViewById(R.id.item6).setOnClickListener(v1 -> {
                             holder.category.setText("             Others🤷🏻");
                             updateExpenseRecord(view, pos, "             Others🤷🏻");
                             if(view.getParent() != null) {

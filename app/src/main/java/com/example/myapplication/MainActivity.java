@@ -1,40 +1,31 @@
 package com.example.myapplication;
-import static android.service.notification.NotificationListenerService.requestRebind;
 
-import android.app.Notification;
+import android.app.Dialog;
 import android.app.NotificationChannel;
 import android.app.NotificationManager;
 import android.content.BroadcastReceiver;
-import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
 import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
 
-import android.location.LocationManager;
-import android.net.ConnectivityManager;
-import android.net.NetworkInfo;
-import android.net.Uri;
-import android.net.wifi.SupplicantState;
-import android.net.wifi.WifiInfo;
-import android.net.wifi.WifiManager;
+import android.graphics.Color;
 import android.os.Build;
 import android.os.Bundle;
-import android.provider.Settings;
 import android.Manifest;
 import android.util.Log;
 import android.view.View;
+import android.view.Window;
 import android.widget.Button;
+import android.widget.ImageView;
 import android.widget.RadioGroup;
 import android.widget.TextView;
-import android.widget.Toast;
+
 import androidx.activity.EdgeToEdge;
-import androidx.annotation.NonNull;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.appcompat.app.AppCompatDelegate;
 import androidx.core.app.ActivityCompat;
-import androidx.core.app.NotificationChannelCompat;
 import androidx.core.app.NotificationCompat;
 import androidx.core.app.NotificationManagerCompat;
 import androidx.core.content.ContextCompat;
@@ -44,16 +35,12 @@ import androidx.core.view.WindowInsetsCompat;
 import androidx.localbroadcastmanager.content.LocalBroadcastManager;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
-import androidx.room.Room;
 
-import java.net.HttpCookie;
-import java.text.ParseException;
-import java.text.SimpleDateFormat;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
 import java.time.format.TextStyle;
 import java.util.ArrayList;
-import java.util.Date;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
@@ -61,11 +48,16 @@ import java.util.Map;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
-import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
 
-import retrofit2.Call;
-import retrofit2.Callback;
 import retrofit2.Response;
+
+import com.github.mikephil.charting.charts.PieChart;
+import com.github.mikephil.charting.components.Legend;
+import com.github.mikephil.charting.data.PieEntry;
+import com.github.mikephil.charting.data.PieDataSet;
+import com.github.mikephil.charting.data.PieData;
+import com.github.mikephil.charting.formatter.ValueFormatter;
 
 public class MainActivity extends AppCompatActivity {
     private final int NOTIFICATION_ID = 1;
@@ -73,11 +65,15 @@ public class MainActivity extends AppCompatActivity {
     private List<Record> customRecordsListHdfc = null, customRecordsListAxis = null, customRecordsListAll = null;
 
     private BroadcastReceiver expenseReceiver;
-
+    private Map<String, Integer> map;
+    private List<String> categories;
 
     public List<Record> getCustomRecords(String bankName) {
         ExecutorService executor = Executors.newSingleThreadExecutor();
         Future<List<Record>> future = executor.submit(() -> {
+            for (String category: categories) {
+                getLabelTotalThisMonth(category);
+            }
             if (bankName.equalsIgnoreCase("HDFC Bank")) {
                 return DatabaseClient.getInstance(getApplicationContext())
                         .getAppDatabase()
@@ -167,6 +163,121 @@ public class MainActivity extends AppCompatActivity {
         }
     }
 
+    private void getLabelTotalThisMonth(String category) {
+        int res;
+        StringBuilder timeDate = new StringBuilder("");
+        try {
+            new Thread(() -> {
+
+                LocalDateTime firstDay = null;
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                    firstDay = LocalDateTime.now();
+                    DateTimeFormatter formatter =
+                            DateTimeFormatter.ofPattern("MMM");
+
+                    timeDate.append(firstDay.format(formatter));
+                }
+
+                StringBuilder finalCategory = new StringBuilder();
+                for (char c: category.toCharArray()) {
+                    if ((c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z')){
+                        finalCategory.append(c);
+                    }
+                }
+                List<Record> list = DatabaseClient.getInstance(getApplicationContext()).getAppDatabase().recordDao().getLabelTotal(finalCategory.toString(), timeDate.toString());
+                for (Record record: list) {
+                    map.put(category, map.getOrDefault(category, 0) + record.getAmount());
+                }
+
+            }).start();
+        } catch (Exception e) {
+            Log.d("eggception", e.getMessage() + ",");
+        }
+    }
+    private void openPieChartPopup() {
+        Dialog dialog = new Dialog(this);
+        dialog.requestWindowFeature(Window.FEATURE_NO_TITLE);
+        dialog.setContentView(R.layout.piechart);
+
+        PieChart pieChart = dialog.findViewById(R.id.pieChart);
+
+        ArrayList<PieEntry> entries = new ArrayList<>();
+
+        entries.add(new PieEntry(40f, "Food🍔"));
+        entries.add(new PieEntry(20f, "Transport🚇"));
+        entries.add(new PieEntry(15f, "Shopping🛍️"));
+        entries.add(new PieEntry(10f, "Entertainment\uD83C\uDFAC"));
+        entries.add(new PieEntry(20f, "Groceries\uD83D\uDED2"));
+        entries.add(new PieEntry(5f, "Others🤷🏻"));
+
+        PieDataSet dataSet = new PieDataSet(entries, "Expenses");
+
+        PieData data = new PieData(dataSet);
+        pieChart.setDrawEntryLabels(false);
+
+        Map<String, Integer> percentageMap = new HashMap<>();
+
+        for (PieEntry entry : entries) {
+            String category = entry.getLabel();
+            int percentage = map.getOrDefault(category, -1);
+
+            Log.d("ttttt", category + ", " + percentage);
+            percentageMap.put(category, percentage);
+        }
+
+        data.setValueFormatter(new ValueFormatter() {
+            @Override
+            public String getPieLabel(float value, PieEntry pieEntry) {
+                String category = pieEntry.getLabel();
+                int percentage = percentageMap.get(category);
+                return category + " " + percentage + "%";
+            }
+        });
+
+        pieChart.setExtraOffsets(0f, 0f, 0f, 0f);
+//        dialog.getWindow().setLayout(
+//                (int)(getResources().getDisplayMetrics().widthPixels * 0.9),
+//                (int)(getResources().getDisplayMetrics().heightPixels * 0.65)  // increase this
+//        );
+        pieChart.getDescription().setText("Monthly Expenses");
+        pieChart.getDescription().setPosition(550f, 700f);
+        pieChart.getDescription().setTextSize(12f);
+        pieChart.setExtraBottomOffset(20f);
+        pieChart.setHoleRadius(1f);
+        pieChart.setTransparentCircleRadius(1f);
+
+        Legend legend = pieChart.getLegend();
+
+        legend.setVerticalAlignment(Legend.LegendVerticalAlignment.BOTTOM);
+        legend.setHorizontalAlignment(Legend.LegendHorizontalAlignment.CENTER);
+        legend.setOrientation(Legend.LegendOrientation.HORIZONTAL);
+        legend.setWordWrapEnabled(true);
+        legend.setTextSize(10f);
+        legend.setXEntrySpace(10f);       // space between items
+        legend.setYEntrySpace(5f);
+
+        pieChart.setExtraBottomOffset(25f);
+
+
+        int[] colors = {
+                Color.parseColor("#2ECC71"),
+                Color.parseColor("#F1C40F"),
+                Color.parseColor("#E67E22"),
+                Color.parseColor("#3498DB"),
+                Color.parseColor("#9B59B6"),
+                Color.parseColor("#E74C3C")
+        };
+        dataSet.setColors(colors);
+
+
+        pieChart.setData(data);
+
+        pieChart.animateY(1000);
+        pieChart.invalidate();
+
+        dialog.show();
+    }
+
     @Override protected void onCreate(Bundle savedInstanceState) {
         boolean enabled = NotificationManagerCompat.getEnabledListenerPackages(this)
                 .contains(getPackageName());
@@ -180,6 +291,8 @@ public class MainActivity extends AppCompatActivity {
             ActivityCompat.requestPermissions(this,
                     new String[]{Manifest.permission.ACCESS_COARSE_LOCATION}, 101);
         }
+        map = new HashMap<>();
+        categories = new ArrayList<>();
 
 
         SharedPreferences prefs = getSharedPreferences("MyAppPrefs", MODE_PRIVATE);
@@ -208,6 +321,12 @@ public class MainActivity extends AppCompatActivity {
             v.setPadding(systemBars.left, systemBars.top, systemBars.right, systemBars.bottom);
             return insets;
         });
+
+        ImageView pieChart = findViewById(R.id.imageButton);
+        pieChart.setOnClickListener(v -> openPieChartPopup());
+
+
+
 
         expenseReceiver = new BroadcastReceiver() {
             @Override
@@ -406,8 +525,8 @@ public class MainActivity extends AppCompatActivity {
                 TextView currentMonthSpend = findViewById(R.id.currentMonthSpend);
                 TextView previousMonthSpend = findViewById(R.id.previousMonthSpend);
                 currentMonthSpend.setText(currentMonth + " Month: " + currentMonthSpendInt);
-//                previousMonthSpend.setText(previousMonth + " Month: " + previousMonthSpendInt);
-                previousMonthSpend.setText(previousMonth + " Month: 21908");
+                previousMonthSpend.setText(previousMonth + " Month: " + previousMonthSpendInt);
+//                previousMonthSpend.setText(previousMonth + " Month: 21908");
             } catch (Exception e) {
                 Log.d("Exxception in fetch months' spend", e.getMessage());
             }

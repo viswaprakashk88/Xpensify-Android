@@ -19,6 +19,9 @@ public interface RecordDao {
     @Query("SELECT DISTINCT bankName FROM records")
     List<String> getAllBankNames();
 
+    @Query("SELECT * from records WHERE category LIKE '%' || :category || '%' AND timeDate LIKE '%' || :month || '%'")
+    List<Record> getLabelTotal(String category, String month);
+
     @Query("SELECT * FROM records")
     List<Record> getAllRecordsSync();
 
@@ -35,6 +38,7 @@ public interface RecordDao {
 
     @Query("SELECT DISTINCT bankName FROM records ")
     List<String> getDistinctBankNames();
+
 
     @Query("SELECT * FROM records WHERE bankName = 'HDFC Bank' ORDER BY id DESC")
     List<Record> getHDFCRecords();
